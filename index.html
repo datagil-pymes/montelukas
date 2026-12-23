@@ -8,7 +8,7 @@
    Sobre Brasa y Ámbar el texto va SIEMPRE en carbón, como en el logo: el blanco no contrasta lo suficiente. */
 :root{
   --carbon:#161713; --plancha:#21221d; --plancha2:#2c2d27; --linea:#43443b;
-  --crema:#fae3b2; --texto:#f1eadb; --humo:#b5b0a1; --brasa:#f6561d; --ambar:#fdac1d;
+  --crema:#fae3b2; --texto:#f1eadb; --humo:#b5b0a1; --brasa:#f6561d; --ambar:#fdac1d; --verde:#8fce78;
   --titulo:'Barlow Condensed','Arial Narrow',sans-serif; --cuerpo:'Barlow',system-ui,sans-serif; --r:8px;
 }
 *{box-sizing:border-box}
@@ -124,6 +124,8 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:10px;min-width:0}legend{fo
 .meds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.meds svg{width:100%;max-width:76px}.meds span{display:block;font:700 17px/1.1 var(--titulo);color:var(--crema)}.meds small{color:var(--humo)}.meds .no span{color:var(--humo)}
 .prog{height:10px;border-radius:99px;background:var(--carbon);overflow:hidden}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brasa),var(--ambar));border-radius:99px}
 .hoja input.otp{font:700 30px var(--titulo);letter-spacing:.3em;text-align:center}
+.antes{color:var(--humo);font:500 17px var(--cuerpo);margin-left:6px}.ahorra{display:inline-block;background:var(--ambar);color:#161713;border-radius:99px;font:600 14px/1 var(--cuerpo);padding:5px 10px;margin-left:8px;vertical-align:middle}.cuando{color:var(--crema);font-size:14px}
+.estrellas{display:flex;justify-content:space-between;max-width:340px;width:100%;margin:auto}.estrellas button{background:none;border:0;width:60px;height:64px;font-size:50px;line-height:1;color:var(--linea);transition:transform .15s}.estrellas button.si{color:var(--ambar);transform:scale(1.08)}
 #flota{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:95;width:min(94vw,460px);background:var(--crema);color:#161713;border-radius:14px;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;box-shadow:0 10px 40px #000a;animation:baja .35s cubic-bezier(.2,1.3,.5,1)}
 @keyframes baja{from{transform:translate(-50%,-130%)}}
 #flota svg{width:46px;height:46px;grid-row:1/3}#flota strong{font:700 25px/1.1 var(--titulo)}#flota span{line-height:1.3}#flota button{grid-column:1/-1;margin-top:10px;background:#161713;color:var(--crema);border:0;border-radius:10px;min-height:48px;font-weight:600}
@@ -158,14 +160,34 @@ let D = null, P = {}, G = [], cats = [], mesa = memoria.get('mesa'), sesion = me
 { const c = memoria.get('carro') || {}; if (Date.now() - (c.t || 0) < 2 * 36e5) carro = c.l || []; }
 
 /* "Brisket · Libra" y "Brisket · ½ libra" se muestran como un solo plato con tamaños para elegir. */
+let cruda = '', turnos = '';
+const DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+/** ¿El combo se ofrece ahora? Hora de Colombia, sin importar cómo tenga el reloj el celular. */
+function enHorario(h) {
+  if (!h) return true;
+  const ya = new Date(Date.now() - 5 * 36e5), hoy = ya.getUTCDay(), min = ya.getUTCHours() * 60 + ya.getUTCMinutes(), dia = d => !h.dias.length || h.dias.includes(d);
+  if (!h.desde) return dia(hoy);
+  const m = t => t.slice(0, 2) * 60 + +t.slice(3, 5), a = m(h.desde), b = m(h.hasta);
+  return a < b ? dia(hoy) && min >= a && min < b : (dia(hoy) && min >= a) || (dia((hoy + 6) % 7) && min < b);
+}
+const h12 = t => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'a' : 'p'}. m.`; };
+function textoHorario(h) {
+  if (!h) return ''; const d = [1, 2, 3, 4, 5, 6, 0].filter(x => h.dias.includes(x)).map(x => DIA[x]), l = d.length ? d.slice(0, -1).join(', ') + (d.length > 1 ? ' y ' : '') + d[d.length - 1] : 'todos los días';
+  return l[0].toUpperCase() + l.slice(1) + (h.desde ? `, de ${h12(h.desde)} a ${h12(h.hasta)}` : '');
+}
+const turnoDe = d => d.productos.map(p => p.horario ? +enHorario(p.horario) : '').join('');
 function arrancar(d) {
-  if (D && JSON.stringify(D) === JSON.stringify(d)) return;
+  const nueva = JSON.stringify(d), t = turnoDe(d); if (cruda === nueva && turnos === t) return;
+  cruda = nueva; turnos = t; d = JSON.parse(nueva);
+  d.productos.forEach(p => { p.fuera = !enHorario(p.horario); if (p.fuera) p.disponible = false; });
   D = d; P = Object.fromEntries(D.productos.map(p => [p.id, p])); cats = [...new Set(D.productos.map(p => p.categoria))]; G = [];
-  const m = {}; D.productos.forEach(p => { const [n, t] = p.nombre.split(' · '), k = p.categoria + '|' + n; let g = t && m[k]; if (!g) { g = {i: G.length, nombre: n, categoria: p.categoria, v: []}; if (t) m[k] = g; G.push(g); } g.v.push({...p, tam: t || ''}); });
-  G.forEach(g => { g.foto = (g.v.find(x => x.foto) || {}).foto || ''; g.desc = g.v[0].descripcion; g.hay = g.v.some(x => x.disponible); g.min = Math.min(...g.v.map(x => x.precio)); g.reco = g.v.some(x => x.destacado); g.busca = plano([g.nombre, g.desc, g.categoria].join(' ')); g.directo = g.v.length === 1 && !g.v[0].opciones.length; });
+  const m = {}; D.productos.forEach(p => { const [n, t] = p.combo ? [p.nombre] : p.nombre.split(' · '), k = p.categoria + '|' + n; let g = t && m[k]; if (!g) { g = {i: G.length, nombre: n, categoria: p.categoria, v: []}; if (t) m[k] = g; G.push(g); } g.v.push({...p, tam: t || ''}); });
+  G.forEach(g => { g.foto = (g.v.find(x => x.foto) || {}).foto || ''; const uno = g.v[0]; g.combo = uno.combo; g.fuera = uno.fuera; g.cuando = textoHorario(uno.horario); g.antes = uno.combo && uno.antes > uno.precio ? uno.antes : 0; g.desc = uno.descripcion || (uno.combo ? uno.combo.map(x => `${x.cantidad} ${x.nombre}`).join(' + ') : ''); g.hay = g.v.some(x => x.disponible); g.min = Math.min(...g.v.map(x => x.precio)); g.reco = g.v.some(x => x.destacado); g.busca = plano([g.nombre, g.desc, g.categoria, ...(g.combo || []).map(x => x.nombre)].join(' ')); g.directo = g.v.length === 1 && !g.v[0].opciones.length; });
   carro = carro.filter(l => P[l.id] && P[l.id].disponible);
   $('#nav').hidden = !D.productos.length; portada(); lista(); cambio();
 }
+const conAlcohol = p => esAlcohol(p.categoria) || (p.combo || []).some(x => esAlcohol(x.categoria));
+const tachado = g => g.antes ? ` <s class="antes">${plata(g.antes)}</s><span class="ahorra">Ahorras ${plata(g.antes - g.min)}</span>` : '';
 const desde = g => (g.v.length > 1 ? 'Desde ' : '') + plata(g.min);
 
 function aviso(t, mal) { const a = $('#aviso'); a.textContent = t; a.className = mal ? 'mal' : ''; a.hidden = false; ($('#d').open ? $('#d') : document.body).append(a); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.hidden = true, mal ? 6000 : 2200); }
@@ -225,11 +247,12 @@ function unirme(codigo) {
 const EST = {'Pendiente': ['Por confirmar', 'p'], 'En preparación': ['En preparación', 'c'], 'Listo': ['Listo', ''], 'Rechazado': ['No disponible', '']};
 function verMesa(recien) {
   if (!mesa) return; const m = mesa, dom = m.tipo === 'Domicilio', ped = [...(m.pedidos || [])].reverse(), items = m.items || [], y = vista === 'mesa' && $('#d').open ? $('#d').scrollTop : 0;
+  const paso = i => i.cocina === 1 ? 'En preparación' : dom ? 'Va en camino' : 'Listo';
   const est = p => p.estado === 'Listo' && dom ? ['Va en camino', 'c'] : EST[p.estado] || [p.estado, ''];
   abrir(cab(esc(m.nombre), recien === true ? 'Tu mesa está lista. Ahora elige lo que se te antoje.' : dom ? 'Sigue tu pedido aquí.' : '')
   + (m.tipo === 'Mesa' ? `<div class="codigo"><span>Código para que<br>otros se unan</span><b>${esc(m.codigo)}</b></div><button class="btn" data-a="compartir">Compartir mesa</button>` : '')
   + (ped.length ? `<div><h3>Pedidos</h3>${ped.map(p => `<div class="li"><span class="g">${p.items.map(i => `${i.cantidad} ${esc(i.nombre)}`).join('<br>')}</span><span class="est ${est(p)[1]}">${est(p)[0]}</span></div>`).join('')}</div>` : '')
-  + (items.length ? `<div><h3>${dom ? 'Tu cuenta' : 'La cuenta de la mesa'}</h3>${items.map(i => `<div class="li"><span class="g">${i.cantidad} ${esc(i.nombre)}${i.nota ? `<br><span class="humo">${esc(i.nota)}</span>` : ''}${i.cocina ? `<br><span class="humo">${i.cocina === 1 ? 'En preparación' : dom ? 'Va en camino' : 'Listo'}</span>` : ''}</span><b>${i.cortesia ? 'Cortesía' : plata(i.cantidad * i.precio)}</b></div>`).join('')}<div class="fila entre" style="padding-top:12px"><h3>Total</h3><h3>${plata(m.total)}</h3></div><p class="humo">${dom ? 'Sin el valor del domicilio.' : 'Sin propina, que es voluntaria.'}</p></div>` : ped.length ? '<p class="humo">Tu cuenta aparece aquí cuando confirmemos el pedido.</p>' : '')
+  + (items.length ? `<div><h3>${dom ? 'Tu cuenta' : 'La cuenta de la mesa'}</h3>${items.filter(i => !i.de).map(i => `<div class="li"><span class="g">${i.cantidad} ${esc(i.nombre)}${i.nota ? `<br><span class="humo">${esc(i.nota)}</span>` : ''}${i.cocina ? `<br><span class="humo">${paso(i)}</span>` : ''}${items.filter(x => x.de === i.k).map(x => `<br><span class="humo">${x.cantidad} ${esc(x.nombre)} · ${paso(x)}</span>`).join('')}</span><b>${i.cortesia ? 'Cortesía' : plata(i.cantidad * i.precio)}</b></div>`).join('')}<div class="fila entre" style="padding-top:12px"><h3>Total</h3><h3>${plata(m.total)}</h3></div><p class="humo">${dom ? 'Sin el valor del domicilio.' : 'Sin propina, que es voluntaria.'}</p></div>` : ped.length ? '<p class="humo">Tu cuenta aparece aquí cuando confirmemos el pedido.</p>' : '')
   + (dom && D && D.whatsapp ? `<a class="btn" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/57${D.whatsapp}">Escribir por WhatsApp</a>` : '')
   + `<button class="btn pri" data-a="aLaCarta">${ped.length ? 'Pedir algo más' : 'Ver la carta'}</button>`
   + (items.length && !dom ? (m.cuentaPedida ? '<p style="text-align:center"><b>Ya pedimos tu cuenta.</b> En un momento te atienden.</p>' : '<button class="btn" data-a="pedirCuenta">Pedir la cuenta</button>') : '')
@@ -268,6 +291,19 @@ function avisarListos(antes, ahora) {
   clearTimeout(relojFlota); if (falta) relojFlota = setTimeout(quitar, 9000); // el aviso final se queda hasta que lo cierren
 }
 
+/* ───── Calificación: se pide al pagar; si cierra la página, se pregunta una vez más al volver ───── */
+const ANIMO = ['', 'Lo sentimos. ¿Qué pasó?', '¿Qué podemos mejorar?', '¿Qué le faltó?', '¡Qué bueno! ¿Algo por mejorar?', '¡Gracias! ¿Qué fue lo que más te gustó?'];
+function calificar() {
+  const c = memoria.get('porCalificar'); if (!c) return; let n = 0;
+  abrir(cab('¡Gracias por venir!', `La cuenta de ${esc(c.nombre)} quedó pagada. ¿Cómo estuvo tu visita?`) + `<form id="fe" style="display:grid;gap:18px"><div class="estrellas" role="radiogroup" aria-label="Calificación">${[1, 2, 3, 4, 5].map(i => `<button type="button" role="radio" aria-checked="false" aria-label="${i} ${i === 1 ? 'estrella' : 'estrellas'}" data-e="${i}">★</button>`).join('')}</div>
+    <label id="lc" hidden><span></span><textarea name="comentario" rows="3" maxlength="400" placeholder="Opcional"></textarea></label><button class="btn pri" disabled>Enviar calificación</button><button type="button" class="enl" data-a="noCalificar">Ahora no</button></form>`, 'calificar');
+  $('#fe').addEventListener('click', ev => { const b = ev.target.closest('[data-e]'); if (!b) return; n = +b.dataset.e;
+    $$('#fe [data-e]').forEach(x => { x.classList.toggle('si', +x.dataset.e <= n); x.setAttribute('aria-checked', +x.dataset.e === n); }); $('#lc').hidden = false; $('#lc span').textContent = ANIMO[n]; $('#fe .pri').disabled = false; });
+  $('#fe').onsubmit = ev => { ev.preventDefault(); if (!n) return; let equipo = memoria.get('equipo'); if (!equipo) { equipo = Math.random().toString(36).slice(2) + Date.now().toString(36); memoria.set('equipo', equipo); }
+    mandar($('#fe .pri'), 'Enviando…', 'cartaCalificar', {acceso: c.acceso, estrellas: n, comentario: ev.target.comentario.value, sesion, equipo}).then(() => { memoria.set('porCalificar', null); despedida('¡Gracias por contarnos!', 'Tu opinión le llega directo al restaurante.'); }).catch(nada); };
+}
+function despedida(t, x) { abrir(cab(t, x) + (perfil && sesion ? insignias() : '<p>Crea tu usuario y desde la próxima visita ganas insignias.</p><button class="btn" data-a="ingresar">Crear mi usuario</button>') + '<button class="btn pri" data-a="cerrar">Listo</button>', 'fin'); }
+
 /* ───── Consulta de la mesa y del perfil ───── */
 let ultima = 0, version = '', clave = '';
 function refrescar() {
@@ -281,7 +317,7 @@ function refrescar() {
     if (r.mesa) { const cambioM = JSON.stringify({...r.mesa, acceso}) !== JSON.stringify(mesa); if (cambioM) { const antes = mesa; fijar({mesa: r.mesa}); if (vista === 'mesa' && $('#d').open) verMesa(); avisarListos(antes, mesa); } else portada(); return; }
     // La mesa se cobró o se cerró: deja de existir para el cliente.
     const era = mesa; soltar();
-    if (r.final === 'Pagada') return abrir(cab('¡Gracias por venir!', `La cuenta de ${esc(era.nombre)} quedó pagada.`) + (perfil && sesion ? insignias() : '<p>Crea tu usuario y desde la próxima visita ganas insignias.</p><button class="btn" data-a="ingresar">Crear mi usuario</button>') + '<button class="btn pri" data-a="cerrar">Listo</button>', 'fin');
+    if (r.final === 'Pagada') { memoria.set('porCalificar', {acceso: era.acceso, nombre: era.nombre, t: Date.now()}); return calificar(); }
     if (['mesa', 'cuenta'].includes(vista) && $('#d').open) $('#d').close();
   }).catch(nada);
 }
@@ -305,7 +341,7 @@ function ponerPerfil(p) { perfil = p; memoria.set('perfil', p); portada(); }
 /** Al salir no queda nada de esa persona en el equipo: ni mesa, ni pedido a medias, ni datos escritos. */
 function cerrarSesion() {
   sesion = perfil = mesa = null; carro = []; notaGral = ''; mayor = false; borr = {tipo: 'Mesa'};
-  ['sesion', 'perfil', 'mesa', 'carro'].forEach(k => memoria.set(k, null));
+  ['sesion', 'perfil', 'mesa', 'carro', 'porCalificar'].forEach(k => memoria.set(k, null));
   if (D) cambio(); portada();
 }
 // Si en otra pestaña se ingresa o se cierra sesión, esta se pone al día.
@@ -331,12 +367,12 @@ function eliminar() {
 
 /* ───── Lista ───── */
 const enCarro = g => carro.filter(l => g.v.some(x => x.id === l.id)).reduce((s, l) => s + l.cantidad, 0);
-const tarjeta = g => { const n = enCarro(g); return `<article class="p ${g.hay ? '' : 'no'}">${g.foto ? `<img src="${esc(g.foto)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<button class="abrir" data-a="ver" data-id="${g.i}"><h3>${esc(g.nombre)}</h3>${g.desc ? `<span class="d">${esc(g.desc)}</span>` : ''}<span class="precio">${g.hay ? desde(g) : 'Agotado'}</span></button>${D.abierto && g.hay ? `<button class="mas ${n ? 'n' : ''}" data-a="rapido" data-id="${g.i}" aria-label="Agregar ${esc(g.nombre)}">${n || '+'}</button>` : ''}</article>`; };
+const tarjeta = g => { const n = enCarro(g); return `<article class="p ${g.hay ? '' : 'no'}">${g.foto ? `<img src="${esc(g.foto)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<button class="abrir" data-a="ver" data-id="${g.i}"><h3>${esc(g.nombre)}</h3>${g.desc ? `<span class="d">${esc(g.desc)}</span>` : ''}${g.cuando ? `<span class="cuando">${esc(g.cuando)}</span>` : ''}<span class="precio">${g.hay ? desde(g) + tachado(g) : g.fuera ? desde(g) + tachado(g) : 'Agotado'}</span></button>${D.abierto && g.hay ? `<button class="mas ${n ? 'n' : ''}" data-a="rapido" data-id="${g.i}" aria-label="Agregar ${esc(g.nombre)}">${n || '+'}</button>` : ''}</article>`; };
 function lista() {
   const q = plano($('#q').value.trim()), pal = q.split(/\s+/);
   const l = q ? G.filter(g => pal.every(w => g.busca.includes(w))) : G, reco = q ? [] : G.filter(g => g.reco && g.hay);
   const visibles = cats.filter(c => l.some(g => g.categoria === c));
-  $('#lista').innerHTML = (reco.length ? `<section class="c" id="s_r"><h2>Los recomendados</h2><div class="reco">${reco.map(g => `<button class="rc ${g.foto ? 'f' : ''}" data-a="ver" data-id="${g.i}">${g.foto ? `<img src="${esc(g.foto)}" alt="" onerror="this.parentNode.classList.remove('f');this.remove()">` : ''}<strong style="${g.foto ? 'z-index:2' : ''}">${esc(g.nombre)}</strong><em style="${g.foto ? 'z-index:2' : ''}">${desde(g)}</em>${g.foto ? '' : '<svg class="m" viewBox="0 0 290 180" preserveAspectRatio="none" aria-hidden="true"><path fill="#161713" d="M0 180V130l62-44 30 24 62-86 56 70 26-22 54 52v56z"/><path fill="#fae3b2" d="M154 24l-34 48 16-6-4 24 20-22 10 14 4-20 14 6zM62 86L36 105l14-2-2 14 12-12 8 6z"/></svg>'}</button>`).join('')}</div></section>` : '')
+  $('#lista').innerHTML = (reco.length ? `<section class="c" id="s_r"><h2>Los recomendados</h2><div class="reco">${reco.map(g => `<button class="rc ${g.foto ? 'f' : ''}" data-a="ver" data-id="${g.i}">${g.foto ? `<img src="${esc(g.foto)}" alt="" onerror="this.parentNode.classList.remove('f');this.remove()">` : ''}<strong style="${g.foto ? 'z-index:2' : ''}">${esc(g.nombre)}</strong><em style="${g.foto ? 'z-index:2' : ''}">${desde(g)}${g.antes ? ` <s style="font-size:19px;opacity:.75">${plata(g.antes)}</s>` : ''}</em>${g.foto ? '' : '<svg class="m" viewBox="0 0 290 180" preserveAspectRatio="none" aria-hidden="true"><path fill="#161713" d="M0 180V130l62-44 30 24 62-86 56 70 26-22 54 52v56z"/><path fill="#fae3b2" d="M154 24l-34 48 16-6-4 24 20-22 10 14 4-20 14 6zM62 86L36 105l14-2-2 14 12-12 8 6z"/></svg>'}</button>`).join('')}</div></section>` : '')
     + visibles.map(c => `<section class="c" id="s_${cats.indexOf(c)}" data-c="${cats.indexOf(c)}"><h2>${esc(c)}</h2><div class="grid">${l.filter(g => g.categoria === c).map(tarjeta).join('')}</div></section>`).join('')
     || (D.productos.length ? `<div style="padding:50px 0;text-align:center"><h2>No encontramos “${esc($('#q').value)}”</h2><button class="btn" style="margin-top:16px" data-a="limpiar">Ver toda la carta</button></div>` : '<div style="padding:50px 0;text-align:center"><h2>Muy pronto verás aquí nuestra carta</h2></div>');
   $('#cats').innerHTML = visibles.map(c => `<button data-a="cat" data-id="${cats.indexOf(c)}">${esc(c)}</button>`).join('');
@@ -354,10 +390,10 @@ let espera; $('#q').oninput = () => { clearTimeout(espera); espera = setTimeout(
 let f = null;
 function ver(g) {
   const v = g.v.find(x => x.disponible) || g.v[0]; f = {g, v, n: 1};
-  abrir(`${g.foto ? `<img src="${esc(g.foto)}" alt="${esc(g.nombre)}" onerror="this.remove()">` : ''}${cab(esc(g.nombre), esc(g.desc))}<form id="ficha" style="display:grid;gap:18px">
+  abrir(`${g.foto ? `<img src="${esc(g.foto)}" alt="${esc(g.nombre)}" onerror="this.remove()">` : ''}${cab(esc(g.nombre), esc(g.combo ? g.v[0].descripcion : g.desc))}${g.combo ? `<div>${g.combo.map(x => `<div class="li"><b>${x.cantidad}</b><span class="g">${esc(x.nombre)}</span></div>`).join('')}</div><p class="precio" style="font:700 26px var(--titulo);color:var(--ambar)">${plata(g.min)}${tachado(g)}</p>${g.cuando ? `<p class="humo">${esc(g.cuando)}</p>` : ''}` : ''}<form id="ficha" style="display:grid;gap:18px">
     ${g.v.length > 1 ? `<fieldset><legend>Tamaño</legend><div class="ops">${g.v.map(x => `<label class="op"><input type="radio" name="tam" value="${esc(x.id)}" ${x === v ? 'checked' : ''} ${x.disponible ? '' : 'disabled'}><span>${esc(x.tam)} · ${x.disponible ? plata(x.precio) : 'Agotado'}</span></label>`).join('')}</div></fieldset>` : ''}
     <div id="ops" style="display:grid;gap:18px"></div>${D.abierto && g.hay ? `<label>¿Alguna indicación? (opcional)<input name="nota" maxlength="120" placeholder="Ej.: sin cebolla"></label>
-    <div class="pie"><span class="cantidad"><button type="button" data-a="n" data-id="-1" aria-label="Quitar uno">−</button><b id="cn">1</b><button type="button" data-a="n" data-id="1" aria-label="Agregar uno">+</button></span><button class="btn pri" id="cb"></button></div>` : `<p class="humo">${g.hay ? 'Podrás pedirlo cuando abramos.' : 'Este plato se agotó por hoy.'}</p>`}</form>`, 'ficha');
+    <div class="pie"><span class="cantidad"><button type="button" data-a="n" data-id="-1" aria-label="Quitar uno">−</button><b id="cn">1</b><button type="button" data-a="n" data-id="1" aria-label="Agregar uno">+</button></span><button class="btn pri" id="cb"></button></div>` : `<p class="humo">${g.hay ? 'Podrás pedirlo cuando abramos.' : g.fuera ? 'Vuelve en ese horario para pedirlo.' : 'Se agotó por hoy.'}</p>`}</form>`, 'ficha');
   opciones(); $('#ficha').onchange = ev => { if (ev.target.name === 'tam') { f.v = g.v.find(x => x.id === ev.target.value); opciones(); } boton(); };
   $('#ficha').onsubmit = ev => { ev.preventDefault(); const ops = f.v.opciones.map((_, k) => (ev.target.elements['o' + k] || {}).value);
     const falta = ops.findIndex(x => !x); if (falta >= 0) return aviso('Elige: ' + f.v.opciones[falta].t.toLowerCase(), true);
@@ -378,14 +414,14 @@ function cambio() {
   $$('.p').forEach(a => { const g = G[a.querySelector('.abrir').dataset.id], b = a.querySelector('.mas'); if (b) { const n = enCarro(g); b.textContent = n || '+'; b.classList.toggle('n', !!n); } });
 }
 function sugerencias() {
-  const c = carro.map(l => P[l.id].categoria), bebida = c.some(esBebida), libres = G.filter(g => g.directo && g.hay && !enCarro(g));
+  const c = carro.flatMap(l => [P[l.id].categoria, ...(P[l.id].combo || []).map(x => x.categoria)]), bebida = c.some(esBebida), libres = G.filter(g => g.directo && g.hay && !enCarro(g));
   const l = !bebida ? libres.filter(g => esBebida(g.categoria) && !esAlcohol(g.categoria)).sort((a, b) => /limonad/i.test(b.categoria) - /limonad/i.test(a.categoria)) : !c.some(esExtra) ? libres.filter(g => esExtra(g.categoria)) : [];
   return l.length ? `<div><h3 style="margin-bottom:10px">${!bebida ? '¿Algo para tomar?' : '¿Le sumas algo?'}</h3><div class="sug">${l.slice(0, 8).map(g => `<button type="button" data-a="sumar" data-id="${g.v[0].id}">${esc(g.nombre)}<b>+ ${plata(g.min)}</b></button>`).join('')}</div></div>` : '';
 }
 function tomarCarro() { const x = $('#fp'); if (!x) return; notaGral = x.nota.value; if (x.elements.mayor) mayor = x.elements.mayor.checked; }
 function verCarro(mantener) {
   if (!carro.length) return $('#d').close();
-  const y = $('#d').scrollTop, alcohol = carro.some(l => esAlcohol(P[l.id].categoria));
+  const y = $('#d').scrollTop, alcohol = carro.some(l => conAlcohol(P[l.id]));
   abrir(cab('Tu pedido', mesa ? 'Para ' + esc(mesa.nombre) : '') + `<div>${carro.map((l, i) => `<div class="li"><span class="g">${esc(P[l.id].nombre)}${l.opciones.length || l.nota ? `<br><span class="humo">${esc([...l.opciones, l.nota].filter(Boolean).join(' · '))}</span>` : ''}<br><b>${plata(P[l.id].precio * l.cantidad)}</b></span><span class="cantidad"><button type="button" data-a="linea" data-id="${i}" data-n="-1" aria-label="Quitar uno">−</button><b>${l.cantidad}</b><button type="button" data-a="linea" data-id="${i}" data-n="1" aria-label="Agregar uno">+</button></span></div>`).join('')}</div>${sugerencias()}
   <form id="fp" style="display:grid;gap:14px"><label>Nota para la cocina (opcional)<input name="nota" maxlength="200" value="${esc(notaGral)}"></label>
     ${alcohol ? `<label class="chk"><input type="checkbox" name="mayor" required ${mayor ? 'checked' : ''}>Soy mayor de edad. Podemos pedirte el documento al entregar.</label>` : ''}
@@ -406,7 +442,7 @@ const A = {
   salir: () => { const abierta = !!mesa; $('#d').close(); cerrarSesion(); aviso(abierta ? 'Cerraste sesión. Tu mesa sigue abierta: ingresa para verla.' : 'Cerraste sesión.'); }, aLaCarta: () => { $('#d').close(); $('#nav').scrollIntoView({behavior: suave()}); },
   cat: id => { const s = $('#s_' + id); if (s) scrollTo({top: s.getBoundingClientRect().top + scrollY - $('#nav').offsetHeight - 4, behavior: suave()}); },
   rapido: id => { const g = G[id]; g.directo ? agregar(g.v[0].id, 1) : ver(g); }, n: x => { f.n = Math.max(1, Math.min(20, f.n + Number(x))); boton(); },
-  carro: () => verCarro(), sumar: id => { tomarCarro(); agregar(id, 1); verCarro(true); },
+  noCalificar: () => { memoria.set('porCalificar', null); despedida('¡Hasta la próxima!', ''); }, carro: () => verCarro(), sumar: id => { tomarCarro(); agregar(id, 1); verCarro(true); },
   linea: (i, d) => { tomarCarro(); carro[i].cantidad = Math.min(20, carro[i].cantidad + Number(d.n)); if (carro[i].cantidad < 1) carro.splice(i, 1); cambio(); verCarro(true); }
 };
 document.addEventListener('click', ev => { if (ocupado) return; if (ev.target === $('#d')) return $('#d').close(); const b = ev.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.id, b.dataset); });
@@ -418,5 +454,7 @@ if (codigoInv && !INVITA) history.replaceState(null, '', location.pathname); // 
 if (local) arrancar(local); else portada();
 if (!INICIAL) refrescarCarta().catch(e => { if (!local) $('#lista').innerHTML = `<div style="padding:50px 0;text-align:center"><h2>No pudimos cargar la carta</h2><p class="humo" style="margin:10px 0 16px">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Intentar de nuevo</button></div>`; });
 refrescar();
+setInterval(() => { if (D && !document.hidden && !$('#d').open && turnoDe(D) !== turnos) arrancar(JSON.parse(cruda)); }, 20000); // los combos entran y salen de horario solos
+const pend = memoria.get('porCalificar'); if (pend && !mesa && !codigoInv) Date.now() - pend.t < 864e5 ? calificar() : memoria.set('porCalificar', null);
 if (codigoInv && !mesa) unirme(codigoInv.slice(0, 4).toUpperCase());
 </script></body></html>
