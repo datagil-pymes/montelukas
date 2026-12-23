@@ -45,6 +45,7 @@ label.chk{display:flex;align-items:center;gap:10px;color:var(--texto);min-height
 
 <style>
 body{padding-bottom:110px}
+button,a.btn,.op{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:active:not(:disabled){filter:brightness(1.2)}
 /* Portada */
 .port{position:relative;overflow:hidden;background:radial-gradient(90% 70% at 50% 100%,#8e2f10 0,#3a1a0e 45%,var(--carbon) 78%);text-align:center;padding:22px 18px 76px}
 .port .logo{width:clamp(128px,34vw,180px);aspect-ratio:1;margin:0 auto 14px;position:relative;z-index:2}
@@ -123,6 +124,10 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:10px;min-width:0}legend{fo
 .meds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.meds svg{width:100%;max-width:76px}.meds span{display:block;font:700 17px/1.1 var(--titulo);color:var(--crema)}.meds small{color:var(--humo)}.meds .no span{color:var(--humo)}
 .prog{height:10px;border-radius:99px;background:var(--carbon);overflow:hidden}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brasa),var(--ambar));border-radius:99px}
 .hoja input.otp{font:700 30px var(--titulo);letter-spacing:.3em;text-align:center}
+#flota{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:95;width:min(94vw,460px);background:var(--crema);color:#161713;border-radius:14px;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;box-shadow:0 10px 40px #000a;animation:baja .35s cubic-bezier(.2,1.3,.5,1)}
+@keyframes baja{from{transform:translate(-50%,-130%)}}
+#flota svg{width:46px;height:46px;grid-row:1/3}#flota strong{font:700 25px/1.1 var(--titulo)}#flota span{line-height:1.3}#flota button{grid-column:1/-1;margin-top:10px;background:#161713;color:var(--crema);border:0;border-radius:10px;min-height:48px;font-weight:600}
+#flota.total{background:var(--brasa)}
 .esq{height:112px;border-radius:12px;background:var(--plancha);animation:lat 1.2s infinite alternate}@keyframes lat{to{opacity:.5}}
 </style></head><body>
 <div id="aviso" role="status" hidden></div>
@@ -164,7 +169,7 @@ function arrancar(d) {
 const desde = g => (g.v.length > 1 ? 'Desde ' : '') + plata(g.min);
 
 function aviso(t, mal) { const a = $('#aviso'); a.textContent = t; a.className = mal ? 'mal' : ''; a.hidden = false; ($('#d').open ? $('#d') : document.body).append(a); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.hidden = true, mal ? 6000 : 2200); }
-function abrir(html, v) { const d = $('#d'); vista = v; $('#aviso').hidden = true; document.body.append($('#aviso')); d.innerHTML = `<div class="hoja">${html}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; }
+function abrir(html, v) { const d = $('#d'); vista = v; $('#aviso').hidden = true; document.body.append($('#aviso')); const fl = $('#flota'); if (fl) document.body.append(fl); d.innerHTML = `<div class="hoja">${html}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; if (fl) d.append(fl); }
 const cab = (t, s) => `<div class="cab"><div><h2>${t}</h2>${s ? `<p class="humo">${s}</p>` : ''}</div><button type="button" class="x" data-a="cerrar" aria-label="Cerrar">×</button></div>`;
 /** Envía un formulario: bloquea el botón, muestra el error si lo hay y evita dobles envíos. */
 function mandar(boton, texto, fn, datos) {
@@ -224,7 +229,7 @@ function verMesa(recien) {
   abrir(cab(esc(m.nombre), recien === true ? 'Tu mesa está lista. Ahora elige lo que se te antoje.' : dom ? 'Sigue tu pedido aquí.' : '')
   + (m.tipo === 'Mesa' ? `<div class="codigo"><span>Código para que<br>otros se unan</span><b>${esc(m.codigo)}</b></div><button class="btn" data-a="compartir">Compartir mesa</button>` : '')
   + (ped.length ? `<div><h3>Pedidos</h3>${ped.map(p => `<div class="li"><span class="g">${p.items.map(i => `${i.cantidad} ${esc(i.nombre)}`).join('<br>')}</span><span class="est ${est(p)[1]}">${est(p)[0]}</span></div>`).join('')}</div>` : '')
-  + (items.length ? `<div><h3>${dom ? 'Tu cuenta' : 'La cuenta de la mesa'}</h3>${items.map(i => `<div class="li"><span class="g">${i.cantidad} ${esc(i.nombre)}${i.nota ? `<br><span class="humo">${esc(i.nota)}</span>` : ''}</span><b>${i.cortesia ? 'Cortesía' : plata(i.cantidad * i.precio)}</b></div>`).join('')}<div class="fila entre" style="padding-top:12px"><h3>Total</h3><h3>${plata(m.total)}</h3></div><p class="humo">${dom ? 'Sin el valor del domicilio.' : 'Sin propina, que es voluntaria.'}</p></div>` : ped.length ? '<p class="humo">Tu cuenta aparece aquí cuando confirmemos el pedido.</p>' : '')
+  + (items.length ? `<div><h3>${dom ? 'Tu cuenta' : 'La cuenta de la mesa'}</h3>${items.map(i => `<div class="li"><span class="g">${i.cantidad} ${esc(i.nombre)}${i.nota ? `<br><span class="humo">${esc(i.nota)}</span>` : ''}${i.cocina ? `<br><span class="humo">${i.cocina === 1 ? 'En preparación' : dom ? 'Va en camino' : 'Listo'}</span>` : ''}</span><b>${i.cortesia ? 'Cortesía' : plata(i.cantidad * i.precio)}</b></div>`).join('')}<div class="fila entre" style="padding-top:12px"><h3>Total</h3><h3>${plata(m.total)}</h3></div><p class="humo">${dom ? 'Sin el valor del domicilio.' : 'Sin propina, que es voluntaria.'}</p></div>` : ped.length ? '<p class="humo">Tu cuenta aparece aquí cuando confirmemos el pedido.</p>' : '')
   + (dom && D && D.whatsapp ? `<a class="btn" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/57${D.whatsapp}">Escribir por WhatsApp</a>` : '')
   + `<button class="btn pri" data-a="aLaCarta">${ped.length ? 'Pedir algo más' : 'Ver la carta'}</button>`
   + (items.length && !dom ? (m.cuentaPedida ? '<p style="text-align:center"><b>Ya pedimos tu cuenta.</b> En un momento te atienden.</p>' : '<button class="btn" data-a="pedirCuenta">Pedir la cuenta</button>') : '')
@@ -242,23 +247,45 @@ function compartir() {
   window.open('https://wa.me/?text=' + encodeURIComponent(texto + ': ' + enlaceMesa()), '_blank', 'noopener');
 }
 
+/* ───── Aviso flotante: qué productos pasaron a listos desde la última consulta ───── */
+let sonido = null;
+addEventListener('pointerdown', () => { try { sonido = sonido || new AudioContext(); if (sonido.state === 'suspended') sonido.resume(); } catch (e) {} }); // el navegador solo permite sonido después de un toque
+function timbre(total) {
+  try { (total ? [660, 880, 1100] : [880]).forEach((hz, i) => { const t = sonido.currentTime + i * .18, o = sonido.createOscillator(), g = sonido.createGain(); o.frequency.value = hz; o.connect(g).connect(sonido.destination); g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + .5); o.start(t); o.stop(t + .5); }); } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate(total ? [200, 100, 200, 100, 300] : 200); } catch (e) {}
+}
+let relojFlota = 0; const tituloPag = document.title;
+function avisarListos(antes, ahora) {
+  if (!antes || !antes.items) return; const previo = new Map(antes.items.map(i => [i.k, i.cocina]));
+  const listos = ahora.items.filter(i => i.cocina === 2 && previo.get(i.k) === 1); if (!listos.length) return;
+  const falta = ahora.items.some(i => i.cocina === 1), dom = ahora.tipo === 'Domicilio'; if (dom && falta) return; // a domicilio interesa cuando sale todo
+  const cuales = listos.map(i => (i.cantidad > 1 ? i.cantidad + ' ' : '') + i.nombre).join(', ');
+  const t = dom ? '¡Tu pedido va en camino!' : falta ? '¡Ya está listo!' : '¡Todo tu pedido está listo!', x = dom ? 'Ten a la mano el pago.' : ahora.tipo === 'Barra' ? cuales + '. Recógelo en la barra.' : cuales + '. Ya va para tu mesa.';
+  let f = $('#flota'); if (f) f.remove(); f = document.createElement('div'); f.id = 'flota'; f.setAttribute('role', 'alert'); f.className = falta ? '' : 'total';
+  f.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#161713"/><g transform="translate(5 3) scale(.79)">${FUEGO('#f6561d', '#fdac1d')}</g></svg><strong>${t}</strong><span>${esc(x)}</span><button type="button">Entendido</button>`;
+  const quitar = () => { f.remove(); document.title = tituloPag; }; f.querySelector('button').onclick = quitar;
+  ($('#d').open ? $('#d') : document.body).append(f); document.title = '🔥 ' + t; timbre(!falta);
+  clearTimeout(relojFlota); if (falta) relojFlota = setTimeout(quitar, 9000); // el aviso final se queda hasta que lo cierren
+}
+
 /* ───── Consulta de la mesa y del perfil ───── */
-let ultima = 0;
+let ultima = 0, version = '', clave = '';
 function refrescar() {
   if ((!mesa && !sesion) || document.hidden || ocupado) return; ultima = Date.now(); const acceso = mesa && mesa.acceso, ses = sesion;
-  servidor('cartaMesa', {acceso, sesion: ses}).then(r => {
-    if (ses !== sesion) return; // ingresó o salió mientras llegaba la respuesta: ya no aplica
+  servidor('cartaMesa', {acceso, sesion: ses, ver: clave === acceso + '|' + ses ? version : ''}).then(r => {
+    if (r.igual || ses !== sesion) return; // ingresó o salió mientras llegaba la respuesta: ya no aplica
+    version = r.ver; clave = acceso + '|' + ses;
     if (sesion) { if (r.perfil) { perfil = r.perfil; memoria.set('perfil', perfil); } else cerrarSesion(); }
     if (!acceso && !mesa && r.mesa) return fijar(r); // la tenía abierta desde otro equipo
     if (!acceso || !mesa || mesa.acceso !== acceso) return portada();
-    if (r.mesa) { const cambioM = JSON.stringify({...r.mesa, acceso}) !== JSON.stringify(mesa); if (cambioM) { fijar({mesa: r.mesa}); if (vista === 'mesa' && $('#d').open) verMesa(); } else portada(); return; }
+    if (r.mesa) { const cambioM = JSON.stringify({...r.mesa, acceso}) !== JSON.stringify(mesa); if (cambioM) { const antes = mesa; fijar({mesa: r.mesa}); if (vista === 'mesa' && $('#d').open) verMesa(); avisarListos(antes, mesa); } else portada(); return; }
     // La mesa se cobró o se cerró: deja de existir para el cliente.
     const era = mesa; soltar();
     if (r.final === 'Pagada') return abrir(cab('¡Gracias por venir!', `La cuenta de ${esc(era.nombre)} quedó pagada.`) + (perfil && sesion ? insignias() : '<p>Crea tu usuario y desde la próxima visita ganas insignias.</p><button class="btn" data-a="ingresar">Crear mi usuario</button>') + '<button class="btn pri" data-a="cerrar">Listo</button>', 'fin');
     if (['mesa', 'cuenta'].includes(vista) && $('#d').open) $('#d').close();
   }).catch(nada);
 }
-setInterval(() => { const activa = mesa && (mesa.pedidos || []).some(p => p.estado === 'Pendiente' || p.estado === 'En preparación'); if (mesa && Date.now() - ultima > (activa || mesa.cuentaPedida ? 19000 : 45000)) refrescar(); }, 5000);
+setInterval(() => { const activa = mesa && ((mesa.pedidos || []).some(p => p.estado === 'Pendiente') || (mesa.items || []).some(i => i.cocina === 1)); if (mesa && Date.now() - ultima > (activa || mesa.cuentaPedida ? 7500 : 30000)) refrescar(); }, 2000);
 let cartaEn = Date.now();
 function refrescarCarta() { cartaEn = Date.now(); return servidor('cartaDatos').then(d => { if (API) memoria.set('carta', d); arrancar(d); }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; refrescar(); if (Date.now() - cartaEn > 3e5) refrescarCarta().catch(nada); });
@@ -383,7 +410,7 @@ const A = {
   linea: (i, d) => { tomarCarro(); carro[i].cantidad = Math.min(20, carro[i].cantidad + Number(d.n)); if (carro[i].cantidad < 1) carro.splice(i, 1); cambio(); verCarro(true); }
 };
 document.addEventListener('click', ev => { if (ocupado) return; if (ev.target === $('#d')) return $('#d').close(); const b = ev.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.id, b.dataset); });
-$('#d').addEventListener('close', () => { if (vista === 'carro') tomarCarro(); vista = ''; if ($('#d').contains($('#aviso'))) document.body.append($('#aviso')); });
+$('#d').addEventListener('close', () => { if (vista === 'carro') tomarCarro(); vista = ''; if ($('#d').contains($('#aviso'))) document.body.append($('#aviso')); if ($('#flota')) document.body.append($('#flota')); });
 
 /* ───── Inicio: primero se pinta la carta; lo demás se consulta después ───── */
 const local = INICIAL || memoria.get('carta'), codigoInv = INVITA || new URLSearchParams(location.search).get('u') || '';
