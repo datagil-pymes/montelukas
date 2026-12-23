@@ -215,7 +215,7 @@ function fijar(r) { mesa = {...r.mesa, acceso: r.acceso || (mesa && mesa.acceso)
 function soltar() { mesa = null; memoria.set('mesa', null); portada(); }
 function unirme(codigo) {
   abrir(cab('Únete a una mesa', 'Pídele el código de 4 letras a quien la creó.') + `<form id="fu" style="display:grid;gap:16px"><label>Código<input class="otp" name="codigo" required minlength="4" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(typeof codigo === 'string' ? codigo : '')}"></label><button class="btn pri">Unirme</button></form>`, 'unir');
-  $('#fu').onsubmit = ev => { ev.preventDefault(); mandar($('#fu .pri'), 'Buscando…', 'cartaUnirse', {codigo: $('#fu').codigo.value}).then(r => { fijar(r); carro.length ? verCarro() : verMesa(); }).catch(nada); };
+  $('#fu').onsubmit = ev => { ev.preventDefault(); mandar($('#fu .pri'), 'Buscando…', 'cartaUnirse', {codigo: $('#fu').codigo.value, sesion}).then(r => { fijar(r); carro.length ? verCarro() : verMesa(); }).catch(nada); };
 }
 const EST = {'Pendiente': ['Por confirmar', 'p'], 'En preparación': ['En preparación', 'c'], 'Listo': ['Listo', ''], 'Rechazado': ['No disponible', '']};
 function verMesa(recien) {
@@ -245,9 +245,11 @@ function compartir() {
 /* ───── Consulta de la mesa y del perfil ───── */
 let ultima = 0;
 function refrescar() {
-  if ((!mesa && !sesion) || document.hidden || ocupado) return; ultima = Date.now(); const acceso = mesa && mesa.acceso;
-  servidor('cartaMesa', {acceso, sesion}).then(r => {
+  if ((!mesa && !sesion) || document.hidden || ocupado) return; ultima = Date.now(); const acceso = mesa && mesa.acceso, ses = sesion;
+  servidor('cartaMesa', {acceso, sesion: ses}).then(r => {
+    if (ses !== sesion) return; // ingresó o salió mientras llegaba la respuesta: ya no aplica
     if (sesion) { if (r.perfil) { perfil = r.perfil; memoria.set('perfil', perfil); } else cerrarSesion(); }
+    if (!acceso && !mesa && r.mesa) return fijar(r); // la tenía abierta desde otro equipo
     if (!acceso || !mesa || mesa.acceso !== acceso) return portada();
     if (r.mesa) { const cambioM = JSON.stringify({...r.mesa, acceso}) !== JSON.stringify(mesa); if (cambioM) { fijar({mesa: r.mesa}); if (vista === 'mesa' && $('#d').open) verMesa(); } else portada(); return; }
     // La mesa se cobró o se cerró: deja de existir para el cliente.
@@ -270,7 +272,7 @@ function ingresar() {
 function pedirCodigo(correo) {
   abrir(cab('Escribe el código', `Lo enviamos a ${esc(correo)}. Si no lo ves, revisa el correo no deseado.`) + `<form id="fk" style="display:grid;gap:16px"><label>Código de 6 dígitos<input class="otp" name="codigo" required inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6"></label><button class="btn pri">Ingresar</button></form><button class="enl" data-a="ingresar" style="justify-self:center">Usar otro correo o pedir otro código</button>`, 'login');
   $('#fk').codigo.focus();
-  $('#fk').onsubmit = ev => { ev.preventDefault(); mandar($('#fk .pri'), 'Ingresando…', 'cartaEntrar', {correo, codigo: ev.target.codigo.value, acceso: mesa && mesa.acceso}).then(r => { sesion = r.sesion; memoria.set('sesion', sesion); ponerPerfil(r.perfil); perfil.nombre ? (carro.length && mesa ? verCarro() : verPerfil()) : datosPerfil(true); }).catch(nada); };
+  $('#fk').onsubmit = ev => { ev.preventDefault(); mandar($('#fk .pri'), 'Ingresando…', 'cartaEntrar', {correo, codigo: ev.target.codigo.value, acceso: mesa && mesa.acceso}).then(r => { sesion = r.sesion; memoria.set('sesion', sesion); const tenia = !!mesa; if (r.mesa) fijar(r); ponerPerfil(r.perfil); perfil.nombre ? (carro.length && mesa ? verCarro() : mesa && !tenia ? (verMesa(), aviso('Recuperamos tu mesa abierta.')) : verPerfil()) : datosPerfil(true); }).catch(nada); };
 }
 function ponerPerfil(p) { perfil = p; memoria.set('perfil', p); portada(); }
 function cerrarSesion() { sesion = perfil = null; memoria.set('sesion', null); memoria.set('perfil', null); portada(); }
