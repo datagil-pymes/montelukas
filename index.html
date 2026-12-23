@@ -275,7 +275,14 @@ function pedirCodigo(correo) {
   $('#fk').onsubmit = ev => { ev.preventDefault(); mandar($('#fk .pri'), 'Ingresando…', 'cartaEntrar', {correo, codigo: ev.target.codigo.value, acceso: mesa && mesa.acceso}).then(r => { sesion = r.sesion; memoria.set('sesion', sesion); const tenia = !!mesa; if (r.mesa) fijar(r); ponerPerfil(r.perfil); perfil.nombre ? (carro.length && mesa ? verCarro() : mesa && !tenia ? (verMesa(), aviso('Recuperamos tu mesa abierta.')) : verPerfil()) : datosPerfil(true); }).catch(nada); };
 }
 function ponerPerfil(p) { perfil = p; memoria.set('perfil', p); portada(); }
-function cerrarSesion() { sesion = perfil = null; memoria.set('sesion', null); memoria.set('perfil', null); portada(); }
+/** Al salir no queda nada de esa persona en el equipo: ni mesa, ni pedido a medias, ni datos escritos. */
+function cerrarSesion() {
+  sesion = perfil = mesa = null; carro = []; notaGral = ''; mayor = false; borr = {tipo: 'Mesa'};
+  ['sesion', 'perfil', 'mesa', 'carro'].forEach(k => memoria.set(k, null));
+  if (D) cambio(); portada();
+}
+// Si en otra pestaña se ingresa o se cierra sesión, esta se pone al día.
+addEventListener('storage', ev => { if (ev.key === 'mk_sesion') location.reload(); });
 function insignias() {
   const n = perfil.niveles, sig = n.find(x => !x.logrado), prem = n.filter(x => x.logrado && x.premio && !x.entregado), v = perfil.visitas;
   return `<div class="meds">${n.slice(0, 8).map((x, i) => `<div class="${x.logrado ? '' : 'no'}">${MEDALLA(i, x.logrado)}<span>${esc(x.nivel)}</span><small>${x.visitas === 1 ? '1 visita' : x.visitas + ' visitas'}</small></div>`).join('')}</div>
@@ -369,7 +376,7 @@ function enviar(boton, nueva) {
 const A = {
   cerrar: () => $('#d').close(), ver: id => ver(G[id]), limpiar: () => { $('#q').value = ''; lista(); }, crear: () => crear(), unirme: () => unirme(),
   mesa: () => { verMesa(); refrescar(); }, compartir, pedirCuenta, ingresar, perfil: () => perfil ? verPerfil() : refrescar(), datosPerfil: () => datosPerfil(), eliminar,
-  salir: () => { cerrarSesion(); $('#d').close(); aviso('Cerraste sesión.'); }, aLaCarta: () => { $('#d').close(); $('#nav').scrollIntoView({behavior: suave()}); },
+  salir: () => { const abierta = !!mesa; $('#d').close(); cerrarSesion(); aviso(abierta ? 'Cerraste sesión. Tu mesa sigue abierta: ingresa para verla.' : 'Cerraste sesión.'); }, aLaCarta: () => { $('#d').close(); $('#nav').scrollIntoView({behavior: suave()}); },
   cat: id => { const s = $('#s_' + id); if (s) scrollTo({top: s.getBoundingClientRect().top + scrollY - $('#nav').offsetHeight - 4, behavior: suave()}); },
   rapido: id => { const g = G[id]; g.directo ? agregar(g.v[0].id, 1) : ver(g); }, n: x => { f.n = Math.max(1, Math.min(20, f.n + Number(x))); boton(); },
   carro: () => verCarro(), sumar: id => { tomarCarro(); agregar(id, 1); verCarro(true); },
@@ -380,6 +387,7 @@ $('#d').addEventListener('close', () => { if (vista === 'carro') tomarCarro(); v
 
 /* ───── Inicio: primero se pinta la carta; lo demás se consulta después ───── */
 const local = INICIAL || memoria.get('carta'), codigoInv = INVITA || new URLSearchParams(location.search).get('u') || '';
+if (codigoInv && !INVITA) history.replaceState(null, '', location.pathname); // para que al copiar la dirección no viaje el código de la mesa
 if (local) arrancar(local); else portada();
 if (!INICIAL) refrescarCarta().catch(e => { if (!local) $('#lista').innerHTML = `<div style="padding:50px 0;text-align:center"><h2>No pudimos cargar la carta</h2><p class="humo" style="margin:10px 0 16px">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Intentar de nuevo</button></div>`; });
 refrescar();
